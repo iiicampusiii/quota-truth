@@ -1,0 +1,22 @@
+flowchart LR
+    subgraph Ledger["Reconcile (offline)"]
+        A[events.json<br/>usage events] --> B[validate + dedupe<br/>by event_id]
+        C[snapshots.json<br/>quota snapshots] --> D[validate +<br/>require explicit unit]
+        B --> E[reconcile per account/window<br/>usage up to as_of]
+        D --> E
+        E --> F{Delta > tolerance?}
+        F -->|yes| G[ERROR<br/>exit 2]
+        F -->|no| H[Regression / stale /<br/>missing limit]
+        H --> I{Usage >= 95%?}
+        I -->|yes| J[RISK<br/>exit 3]
+        I -->|no| K[Clean<br/>exit 0]
+    end
+    subgraph Retry["429 classification (pure)"]
+        L[HTTP 429 body + headers] --> M{Quota marker?}
+        M -->|yes| N[Non-retryable<br/>drop Retry-After]
+        M -->|no| O{Retry-After?}
+        O -->|yes| P[Retryable<br/>use server delay]
+        O -->|no| Q[Retryable<br/>default]
+    end
+    P --> R[plan_retry<br/>server delay unchanged]
+    Q --> R

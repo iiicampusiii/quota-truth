@@ -1,0 +1,24 @@
+Evidence - test ledger for quota-truth
+Exit codes are the test processes' own, captured unpiped. Full raw output:
+evidence/red-run.txt (Run A) and evidence/green-run.txt (Run B).
+
+Run A - no-op implementation (reconcile returns a clean report, classify_429
+always retries). This proves the suite cannot be passed by a detector that
+reports success and retries everything.
+  Command: PYTHONPATH=. python3 /tmp/red_stub.py
+  Result : Ran 27 tests ... FAILED (failures=20)
+  Exit   : RED_EXIT=1
+
+Run B - real implementation
+  Command: python3 -m unittest discover -s tests -t .
+  Result : Ran 27 tests in 0.002s ... OK
+  Exit   : GREEN_EXIT=0
+
+CLI checks (unpiped):
+  clean 15% vs 15%            -> exit 0
+  reported 50% vs local 15%   -> exit 2 (reported_exceeds_local)
+  96% vs 96%                  -> exit 3 (quota_near_limit)
+
+Summary: 27 tests. A no-op implementation fails 20 of them and exits 1. The
+real implementation passes all 27 and exits 0. The suite is not passable by a
+detector that reports nothing.
