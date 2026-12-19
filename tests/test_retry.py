@@ -30,6 +30,20 @@ class RetryTests(unittest.TestCase):
         self.assertIsNone(decision.retry_after)
         self.assertEqual(decision.reason, "rate_limited_no_retry_after")
 
+    def test_retry_after_header_lookup_is_case_insensitive(self):
+        for headers in (
+            {"RETRY-AFTER": "30"},
+            {"Retry-after": "30"},
+            {"retry-after": "30"},
+        ):
+            decision = classify_429(headers, "slow down")
+            self.assertEqual(decision.retry_after, 30.0)
+
+    def test_plan_retry_validates_attempt_even_when_not_retryable(self):
+        decision = classify_429({}, "quota exceeded")
+        with self.assertRaises(ValueError):
+            plan_retry(decision, 0)
+
     def test_past_http_date_is_zero(self):
         self.assertEqual(
             parse_retry_after("Wed, 21 Dec 2025 10:00:00 GMT"), 0.0

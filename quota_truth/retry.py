@@ -53,6 +53,17 @@ def parse_retry_after(value: Optional[str]) -> Optional[float]:
     return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
 
 
+def _header(headers: Optional[Mapping[str, str]], name: str) -> Optional[str]:
+    """Case-insensitive header lookup (HTTP header names are case-insensitive)."""
+    if not headers:
+        return None
+    wanted = name.lower()
+    for key, value in headers.items():
+        if isinstance(key, str) and key.lower() == wanted:
+            return value
+    return None
+
+
 def classify_429(
     headers: Optional[Mapping[str, str]],
     body: str = "",
@@ -63,9 +74,7 @@ def classify_429(
     the burn this module exists to prevent. Otherwise a Retry-After is honoured,
     and a 429 with neither marker nor header is treated as transient.
     """
-    header = None
-    if headers:
-        header = headers.get("retry-after") or headers.get("Retry-After")
+    header = _header(headers, "retry-after")
     retry_after = parse_retry_after(header)
     text = (body or "").lower()
     marker = next((item for item in QUOTA_MARKERS if item in text), None)
@@ -102,10 +111,10 @@ def plan_retry(
     A server-supplied Retry-After is returned as-is: capping it would retry
     before the server asked. Computed backoff is capped.
     """
-    if not decision.retryable:
-        return None
     if attempt < 1:
         raise ValueError("attempt must be >= 1")
+    if not decision.retryable:
+        return None
     if decision.retry_after is not None:
         return decision.retry_after
     delay = base_delay * (2 ** (attempt - 1))

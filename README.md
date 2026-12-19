@@ -27,11 +27,12 @@ repositories, with dates, comment counts and exact quotes).
 | Duplicate events | Identical repeats collapse with a warning; conflicting repeats are an error and are not summed twice |
 | Units | `utilization` requires an explicit `unit` (`percent` or `fraction`); a missing unit raises an error instead of guessing |
 | Delta | Beyond tolerance: error with the sign, both numbers and the tolerance |
-| Regression | A reported drop without `reset` is an error; `reset` suppresses it |
+| Regression | Any reported drop without `reset` is an error; `reset` suppresses it |
+| Ledger reset | A `reset` event starts a new ledger segment; limits must match within a reset-free segment; a ledger/snapshot limit mismatch is an error |
 | Stale ledger | Events after the latest snapshot are a warning, not a failure |
 | Missing limit | A warning; the tool never invents a window limit |
-| Quota risk | Usage at or above 95% is a risk and exits 3, even when the numbers reconcile |
-| 429 classification | Quota markers are non-retryable and drop `Retry-After`; transient 429s honour it |
+| Quota risk | Evaluated from whichever side exists (99% snapshot with no limit, or 96% ledger with no snapshot) and exits 3 |
+| 429 classification | Quota markers are non-retryable and drop `Retry-After`; transient 429s honour it, in any header case |
 | Retry plan | Server-supplied delay returned unchanged; computed backoff is capped |
 
 ## Install and use
@@ -44,8 +45,10 @@ python3 -m quota_truth.cli --events events.json --snapshots snapshots.json --jso
 ```
 
 `events.json` is a list or `{"events": [...]}`. Each event needs `event_id`,
-`account`, `window`, `ts` and non-negative `input_tokens` / `output_tokens`;
-`limit` is optional per event.
+`account`, `window`, `ts`, and both `input_tokens` and `output_tokens`
+(an explicit `0` is allowed; integer-valued numbers, so `100` and `100.0` are
+both valid). `limit` is optional per event. `reset` is an optional boolean:
+a reset event starts a new ledger segment for its account/window.
 
 `snapshots.json` is a list or `{"snapshots": [...]}`. Each snapshot needs
 `account`, `window`, `as_of` and exactly one usage form:
@@ -54,6 +57,8 @@ python3 -m quota_truth.cli --events events.json --snapshots snapshots.json --jso
 - `used` + `limit`: token counts.
 - `utilization` + `unit`: `unit` must be `"percent"` (0-100) or `"fraction"`
   (0-1). The unit is mandatory; the tool refuses to guess.
+
+`reset` on a snapshot is an optional boolean and marks a new billing period.
 
 Exit codes: `0` clean (warnings allowed), `2` discrepancy or unreadable input,
 `3` quota risk.
@@ -72,12 +77,12 @@ quota-truth: exit 2
 python3 -m unittest discover -s tests -t .
 ```
 
-27 tests. The suite fails 20 of them against a no-op implementation (exit 1)
-and passes all 27 against the real one (exit 0). See
-[evidence/red-run.txt](evidence/red-run.txt),
+43 tests (37 library + 6 CLI). The suite fails 27 of the 37 library tests
+against a no-op implementation (exit 1) and passes all 43 against the real one
+(exit 0). See [evidence/red-run.txt](evidence/red-run.txt),
 [evidence/green-run.txt](evidence/green-run.txt) and
-[evidence/tests.txt](evidence/tests.txt). CLI exit codes 0/2/3 are checked in
-the same ledger.
+[evidence/tests.txt](evidence/tests.txt). CLI exit codes 0/2/3, unreadable
+input and non-finite tolerance are covered by the CLI tests.
 
 ## How it decides
 
@@ -87,11 +92,15 @@ the same ledger.
 - **No double counting.** Events are deduplicated by `event_id`; a conflicting
   repeat is an error and is excluded from the total, so one id cannot be spent
   twice.
+- **No inferred edges.** Missing token counts, missing units, non-finite
+  tolerances, non-boolean resets and mismatched ledger/snapshot limits are
+  errors, not defaults. Naive timestamps are UTC, stated rather than implicit.
 - **Measurement, not trust.** Both sides are compared with an explicit tolerance
   (default 2 percentage points). The tool reports the delta and does not claim
   to know which side is wrong.
 - **Precedence.** A quota-exhausted body wins over `Retry-After`; a retry is
-  never planned for it. A server-supplied wait is never shortened.
+  never planned for it. A server-supplied wait is never shortened, and header
+  names are matched case-insensitively.
 - **Local and offline.** No provider calls, no keys, no paid tier, no runtime
   cost. Tests use synthetic fixtures.
 
@@ -101,8 +110,8 @@ the same ledger.
   collector.
 - It does not patch the upstream bug. It detects the symptom and blocks the
   unsafe action.
-- It does not recover lost usage, infer a missing limit, or decide which side of
-  a delta is wrong.
+- It does not recover lost usage, infer a missing token count or limit, or decide
+  which side of a delta is wrong.
 - It does not parse arbitrary provider payloads; it accepts the normalized
   schemas above (plus the `{"key": [...]}` wrapper).
 - It does not retry, sleep or execute anything. It classifies and plans; the

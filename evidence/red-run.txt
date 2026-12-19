@@ -1,9 +1,18 @@
-.F.FFFFFF.FF.FFF.F.F.FFFFFF
+F.F.F.FFFFFFF..FF.FFFFFF.F.F.FFF.FFFF
+======================================================================
+FAIL: test_any_drop_without_reset_is_regression (tests.test_ledger.LedgerTests.test_any_drop_without_reset_is_regression)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/quota-truth/tests/test_ledger.py", line 198, in test_any_drop_without_reset_is_regression
+    self.assertIn("usage_regression", [i.code for i in report.errors])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'usage_regression' not found in []
+
 ======================================================================
 FAIL: test_conflicting_duplicate_event_is_error (tests.test_ledger.LedgerTests.test_conflicting_duplicate_event_is_error)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 85, in test_conflicting_duplicate_event_is_error
+  File "/workspace/quota-truth/tests/test_ledger.py", line 95, in test_conflicting_duplicate_event_is_error
     self.assertEqual(report.exit_code(), 2)
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 0 != 2
@@ -12,7 +21,7 @@ AssertionError: 0 != 2
 FAIL: test_identical_duplicate_event_is_counted_once (tests.test_ledger.LedgerTests.test_identical_duplicate_event_is_counted_once)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 77, in test_identical_duplicate_event_is_counted_once
+  File "/workspace/quota-truth/tests/test_ledger.py", line 87, in test_identical_duplicate_event_is_counted_once
     self.assertEqual([i.code for i in report.issues], ["duplicate_event_id"])
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: Lists differ: [] != ['duplicate_event_id']
@@ -25,10 +34,19 @@ First extra element 0:
 + ['duplicate_event_id']
 
 ======================================================================
-FAIL: test_limit_conflict_is_error (tests.test_ledger.LedgerTests.test_limit_conflict_is_error)
+FAIL: test_ledger_and_snapshot_limit_conflict_is_error (tests.test_ledger.LedgerTests.test_ledger_and_snapshot_limit_conflict_is_error)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 181, in test_limit_conflict_is_error
+  File "/workspace/quota-truth/tests/test_ledger.py", line 250, in test_ledger_and_snapshot_limit_conflict_is_error
+    self.assertEqual(report.exit_code(), 2)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 2
+
+======================================================================
+FAIL: test_limit_conflict_in_ledger_is_error (tests.test_ledger.LedgerTests.test_limit_conflict_in_ledger_is_error)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/quota-truth/tests/test_ledger.py", line 234, in test_limit_conflict_in_ledger_is_error
     self.assertEqual(report.exit_code(), 2)
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 0 != 2
@@ -37,7 +55,7 @@ AssertionError: 0 != 2
 FAIL: test_local_exceeds_reported_is_error (tests.test_ledger.LedgerTests.test_local_exceeds_reported_is_error)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 53, in test_local_exceeds_reported_is_error
+  File "/workspace/quota-truth/tests/test_ledger.py", line 54, in test_local_exceeds_reported_is_error
     self.assertEqual(report.exit_code(), 2)
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 0 != 2
@@ -46,7 +64,7 @@ AssertionError: 0 != 2
 FAIL: test_malformed_snapshot_raises (tests.test_ledger.LedgerTests.test_malformed_snapshot_raises)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 191, in test_malformed_snapshot_raises
+  File "/workspace/quota-truth/tests/test_ledger.py", line 276, in test_malformed_snapshot_raises
     with self.assertRaises(LedgerError):
          ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
 AssertionError: LedgerError not raised
@@ -55,7 +73,7 @@ AssertionError: LedgerError not raised
 FAIL: test_missing_ledger_warns (tests.test_ledger.LedgerTests.test_missing_ledger_warns)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 205, in test_missing_ledger_warns
+  File "/workspace/quota-truth/tests/test_ledger.py", line 289, in test_missing_ledger_warns
     self.assertIn("ledger_missing", [i.code for i in report.issues])
     ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 'ledger_missing' not found in []
@@ -64,34 +82,61 @@ AssertionError: 'ledger_missing' not found in []
 FAIL: test_missing_limit_warns_but_does_not_fail (tests.test_ledger.LedgerTests.test_missing_limit_warns_but_does_not_fail)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 188, in test_missing_limit_warns_but_does_not_fail
+  File "/workspace/quota-truth/tests/test_ledger.py", line 257, in test_missing_limit_warns_but_does_not_fail
     self.assertIn("limit_missing", [i.code for i in report.issues])
     ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 'limit_missing' not found in []
 
 ======================================================================
-FAIL: test_quota_risk_exits_three (tests.test_ledger.LedgerTests.test_quota_risk_exits_three)
+FAIL: test_missing_token_keys_are_required (tests.test_ledger.LedgerTests.test_missing_token_keys_are_required)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 199, in test_quota_risk_exits_three
-    self.assertEqual(report.exit_code(), 3)
-    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: 0 != 3
+  File "/workspace/quota-truth/tests/test_ledger.py", line 101, in test_missing_token_keys_are_required
+    with self.assertRaises(LedgerError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+AssertionError: LedgerError not raised
 
 ======================================================================
 FAIL: test_reported_exceeds_local_is_error (tests.test_ledger.LedgerTests.test_reported_exceeds_local_is_error)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 45, in test_reported_exceeds_local_is_error
+  File "/workspace/quota-truth/tests/test_ledger.py", line 46, in test_reported_exceeds_local_is_error
     self.assertEqual(report.exit_code(), 2)
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 0 != 2
 
 ======================================================================
+FAIL: test_reset_must_be_boolean (tests.test_ledger.LedgerTests.test_reset_must_be_boolean)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/quota-truth/tests/test_ledger.py", line 215, in test_reset_must_be_boolean
+    with self.assertRaises(LedgerError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+AssertionError: LedgerError not raised
+
+======================================================================
+FAIL: test_risk_with_ledger_but_no_snapshot_exits_three (tests.test_ledger.LedgerTests.test_risk_with_ledger_but_no_snapshot_exits_three)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/quota-truth/tests/test_ledger.py", line 272, in test_risk_with_ledger_but_no_snapshot_exits_three
+    self.assertEqual(report.exit_code(), 3)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 3
+
+======================================================================
+FAIL: test_risk_with_snapshot_but_no_limit_exits_three (tests.test_ledger.LedgerTests.test_risk_with_snapshot_but_no_limit_exits_three)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/quota-truth/tests/test_ledger.py", line 264, in test_risk_with_snapshot_but_no_limit_exits_three
+    self.assertEqual(report.exit_code(), 3)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 3
+
+======================================================================
 FAIL: test_stale_snapshot_is_warning_not_error (tests.test_ledger.LedgerTests.test_stale_snapshot_is_warning_not_error)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 173, in test_stale_snapshot_is_warning_not_error
+  File "/workspace/quota-truth/tests/test_ledger.py", line 226, in test_stale_snapshot_is_warning_not_error
     self.assertIn("stale_snapshot", [i.code for i in report.issues])
     ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 'stale_snapshot' not found in []
@@ -100,16 +145,25 @@ AssertionError: 'stale_snapshot' not found in []
 FAIL: test_tolerance_accepts_small_delta_and_rejects_large (tests.test_ledger.LedgerTests.test_tolerance_accepts_small_delta_and_rejects_large)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 68, in test_tolerance_accepts_small_delta_and_rejects_large
+  File "/workspace/quota-truth/tests/test_ledger.py", line 69, in test_tolerance_accepts_small_delta_and_rejects_large
     self.assertEqual(strict.exit_code(), 2)
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 0 != 2
 
 ======================================================================
+FAIL: test_tolerance_must_be_finite (tests.test_ledger.LedgerTests.test_tolerance_must_be_finite)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/quota-truth/tests/test_ledger.py", line 73, in test_tolerance_must_be_finite
+    with self.assertRaises(LedgerError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+AssertionError: LedgerError not raised
+
+======================================================================
 FAIL: test_usage_regression_is_error (tests.test_ledger.LedgerTests.test_usage_regression_is_error)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 156, in test_usage_regression_is_error
+  File "/workspace/quota-truth/tests/test_ledger.py", line 188, in test_usage_regression_is_error
     self.assertIn("usage_regression", [i.code for i in report.errors])
     ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 'usage_regression' not found in []
@@ -118,7 +172,7 @@ AssertionError: 'usage_regression' not found in []
 FAIL: test_utilization_requires_explicit_unit (tests.test_ledger.LedgerTests.test_utilization_requires_explicit_unit)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 91, in test_utilization_requires_explicit_unit
+  File "/workspace/quota-truth/tests/test_ledger.py", line 123, in test_utilization_requires_explicit_unit
     with self.assertRaises(LedgerError):
          ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
 AssertionError: LedgerError not raised
@@ -136,7 +190,7 @@ AssertionError: True is not false
 FAIL: test_plan_retry_exponential_and_capped (tests.test_retry.RetryTests.test_plan_retry_exponential_and_capped)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_retry.py", line 45, in test_plan_retry_exponential_and_capped
+  File "/workspace/quota-truth/tests/test_retry.py", line 59, in test_plan_retry_exponential_and_capped
     self.assertEqual(plan_retry(decision, 1), 1.0)
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 0.0 != 1.0
@@ -145,7 +199,7 @@ AssertionError: 0.0 != 1.0
 FAIL: test_plan_retry_none_when_not_retryable (tests.test_retry.RetryTests.test_plan_retry_none_when_not_retryable)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_retry.py", line 52, in test_plan_retry_none_when_not_retryable
+  File "/workspace/quota-truth/tests/test_retry.py", line 66, in test_plan_retry_none_when_not_retryable
     self.assertIsNone(plan_retry(decision, 1))
     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 0.0 is not None
@@ -154,7 +208,7 @@ AssertionError: 0.0 is not None
 FAIL: test_plan_retry_uses_server_delay_without_shortening (tests.test_retry.RetryTests.test_plan_retry_uses_server_delay_without_shortening)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_retry.py", line 40, in test_plan_retry_uses_server_delay_without_shortening
+  File "/workspace/quota-truth/tests/test_retry.py", line 54, in test_plan_retry_uses_server_delay_without_shortening
     self.assertEqual(plan_retry(decision, 1), 30.0)
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 0.0 != 30.0
@@ -167,6 +221,15 @@ Traceback (most recent call last):
     self.assertFalse(decision.retryable)
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
 AssertionError: True is not false
+
+======================================================================
+FAIL: test_retry_after_header_lookup_is_case_insensitive (tests.test_retry.RetryTests.test_retry_after_header_lookup_is_case_insensitive)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/quota-truth/tests/test_retry.py", line 40, in test_retry_after_header_lookup_is_case_insensitive
+    self.assertEqual(decision.retry_after, 30.0)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0.0 != 30.0
 
 ======================================================================
 FAIL: test_transient_429_honours_retry_after (tests.test_retry.RetryTests.test_transient_429_honours_retry_after)
@@ -187,7 +250,7 @@ Traceback (most recent call last):
 AssertionError: 0.0 is not None
 
 ----------------------------------------------------------------------
-Ran 27 tests in 0.006s
+Ran 37 tests in 0.008s
 
-FAILED (failures=20)
+FAILED (failures=27)
 RED_EXIT:1

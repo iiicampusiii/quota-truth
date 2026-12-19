@@ -4,8 +4,8 @@ from typing import Optional
 from quota_truth.ledger import LedgerError, reconcile
 
 
-def event(event_id, ts, *, account="acct", window="5h", inp=100, out=50,
-          limit: Optional[int] = 1000):
+def event(event_id, ts, *, account="acct", window="5h", inp: float = 100,
+          out: float = 50, limit: Optional[int] = 1000, reset: object = False):
     return {
         "event_id": event_id,
         "ts": ts,
@@ -14,6 +14,7 @@ def event(event_id, ts, *, account="acct", window="5h", inp=100, out=50,
         "input_tokens": inp,
         "output_tokens": out,
         "limit": limit,
+        "reset": reset,
     }
 
 
@@ -67,6 +68,15 @@ class LedgerTests(unittest.TestCase):
         )
         self.assertEqual(strict.exit_code(), 2)
 
+    def test_tolerance_must_be_finite(self):
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            with self.assertRaises(LedgerError):
+                reconcile(
+                    [event("e1", "2026-12-01T10:00:00Z")],
+                    [snapshot(50.0, "2026-12-01T11:00:00Z")],
+                    tolerance_pct=bad,
+                )
+
     def test_identical_duplicate_event_is_counted_once(self):
         events = [
             event("e1", "2026-12-01T10:00:00Z"),
@@ -86,6 +96,28 @@ class LedgerTests(unittest.TestCase):
         self.assertIn(
             "duplicate_event_id_conflict", [i.code for i in report.errors]
         )
+
+    def test_missing_token_keys_are_required(self):
+        with self.assertRaises(LedgerError):
+            reconcile(
+                [
+                    {
+                        "event_id": "e1",
+                        "ts": "2026-12-01T10:00:00Z",
+                        "account": "acct",
+                        "window": "5h",
+                        "input_tokens": 100,
+                    }
+                ],
+                [snapshot(1.0, "2026-12-01T11:00:00Z")],
+            )
+
+    def test_integral_float_tokens_are_accepted(self):
+        report = reconcile(
+            [event("e1", "2026-12-01T10:00:00Z", inp=100.0, out=50.0)],
+            [snapshot(15.0, "2026-12-01T11:00:00Z")],
+        )
+        self.assertEqual(report.exit_code(), 0)
 
     def test_utilization_requires_explicit_unit(self):
         with self.assertRaises(LedgerError):
@@ -156,14 +188,35 @@ class LedgerTests(unittest.TestCase):
         self.assertIn("usage_regression", [i.code for i in report.errors])
         self.assertEqual(report.exit_code(), 2)
 
-    def test_reset_suppresses_regression(self):
+    def test_any_drop_without_reset_is_regression(self):
         events = [event("e1", "2026-12-01T10:00:00Z", inp=500, out=0)]
         snapshots = [
             snapshot(50.0, "2026-12-01T11:00:00Z"),
-            snapshot(5.0, "2026-12-01T12:00:00Z", reset=True),
+            snapshot(49.9, "2026-12-01T12:00:00Z"),
         ]
         report = reconcile(events, snapshots)
+        self.assertIn("usage_regression", [i.code for i in report.errors])
+
+    def test_reset_suppresses_regression_and_resets_ledger(self):
+        events = [
+            event("e1", "2026-12-01T10:00:00Z", inp=500, out=0),
+            event("e2", "2026-12-01T11:00:00Z", inp=0, out=0, reset=True),
+            event("e3", "2026-12-01T12:00:00Z", inp=50, out=0),
+        ]
+        snapshots = [
+            snapshot(50.0, "2026-12-01T10:30:00Z"),
+            snapshot(5.0, "2026-12-01T12:30:00Z", reset=True),
+        ]
+        report = reconcile(events, snapshots)
+        self.assertEqual(report.exit_code(), 0)
         self.assertNotIn("usage_regression", [i.code for i in report.errors])
+
+    def test_reset_must_be_boolean(self):
+        with self.assertRaises(LedgerError):
+            reconcile(
+                [event("e1", "2026-12-01T10:00:00Z", reset="false")],
+                [snapshot(15.0, "2026-12-01T11:00:00Z")],
+            )
 
     def test_stale_snapshot_is_warning_not_error(self):
         events = [event("e1", "2026-12-01T12:00:00Z")]
@@ -172,12 +225,28 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(report.exit_code(), 0)
         self.assertIn("stale_snapshot", [i.code for i in report.issues])
 
-    def test_limit_conflict_is_error(self):
+    def test_limit_conflict_in_ledger_is_error(self):
         events = [
             event("e1", "2026-12-01T10:00:00Z", limit=1000),
             event("e2", "2026-12-01T10:01:00Z", limit=2000),
         ]
         report = reconcile(events, [snapshot(7.5, "2026-12-01T11:00:00Z")])
+        self.assertEqual(report.exit_code(), 2)
+        self.assertIn("limit_conflict", [i.code for i in report.errors])
+
+    def test_ledger_and_snapshot_limit_conflict_is_error(self):
+        report = reconcile(
+            [event("e1", "2026-12-01T10:00:00Z", inp=150, out=0, limit=1000)],
+            [
+                {
+                    "account": "acct",
+                    "window": "5h",
+                    "as_of": "2026-12-01T11:00:00Z",
+                    "used": 150,
+                    "limit": 2000,
+                }
+            ],
+        )
         self.assertEqual(report.exit_code(), 2)
         self.assertIn("limit_conflict", [i.code for i in report.errors])
 
@@ -187,17 +256,32 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(report.exit_code(), 0)
         self.assertIn("limit_missing", [i.code for i in report.issues])
 
+    def test_risk_with_snapshot_but_no_limit_exits_three(self):
+        report = reconcile(
+            [event("e1", "2026-12-01T10:00:00Z", limit=None)],
+            [snapshot(99.0, "2026-12-01T11:00:00Z")],
+        )
+        self.assertEqual(report.exit_code(), 3)
+        self.assertIn("quota_near_limit", [i.code for i in report.risks])
+
+    def test_risk_with_ledger_but_no_snapshot_exits_three(self):
+        report = reconcile(
+            [event("e1", "2026-12-01T10:00:00Z", inp=960, out=0, limit=1000)],
+            [],
+        )
+        self.assertEqual(report.exit_code(), 3)
+        self.assertIn("quota_near_limit", [i.code for i in report.risks])
+
     def test_malformed_snapshot_raises(self):
         with self.assertRaises(LedgerError):
             reconcile([event("e1", "2026-12-01T10:00:00Z")], [{"account": "acct"}])
 
-    def test_quota_risk_exits_three(self):
+    def test_naive_timestamps_are_utc(self):
         report = reconcile(
-            [event("e1", "2026-12-01T10:00:00Z", inp=960, out=0)],
-            [snapshot(96.0, "2026-12-01T11:00:00Z")],
+            [event("e1", "2026-12-01T10:00:00", inp=10, out=0)],
+            [snapshot(1.0, "2026-12-01T11:00:00+00:00")],
         )
-        self.assertEqual(report.exit_code(), 3)
-        self.assertEqual([i.code for i in report.risks], ["quota_near_limit"])
+        self.assertEqual(report.exit_code(), 0)
 
     def test_missing_ledger_warns(self):
         report = reconcile([], [snapshot(10.0, "2026-12-01T11:00:00Z")])

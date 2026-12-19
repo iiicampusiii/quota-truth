@@ -8,6 +8,7 @@ conflicting event twice, and reports a delta instead of trusting either side.
 from __future__ import annotations
 
 import json
+import math
 import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -15,7 +16,6 @@ from typing import Any, Mapping, Sequence
 
 DEFAULT_TOLERANCE_PCT = 2.0
 QUOTA_RISK_PCT = 95.0
-REGRESSION_EPS_PCT = 0.5
 
 
 class LedgerError(ValueError):
@@ -82,16 +82,35 @@ def _parse_ts(value: Any, label: str) -> datetime:
     except ValueError as exc:
         raise LedgerError(f"{label}: invalid timestamp {value!r}") from exc
     if parsed.tzinfo is None:
+        # Naive timestamps are interpreted as UTC. This is stated in DESIGN.md
+        # so the comparison rule is never implicit.
         parsed = parsed.replace(tzinfo=timezone.utc)
     return parsed
 
 
-def _number(value: Any, label: str, *, minimum: float = 0) -> float:
+def _count(value: Any, label: str) -> int:
+    """A non-negative integer-valued number (100 and 100.0 are both valid)."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise LedgerError(f"{label}: must be a number")
-    if value < minimum:
-        raise LedgerError(f"{label}: must be >= {minimum}")
-    return float(value)
+        raise LedgerError(f"{label}: must be a non-negative number")
+    if isinstance(value, float):
+        if not value.is_integer():
+            raise LedgerError(f"{label}: must be an integer value")
+        value = int(value)
+    if value < 0:
+        raise LedgerError(f"{label}: must be non-negative")
+    return value
+
+
+def _positive_int(value: Any, label: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise LedgerError(f"{label}: must be a positive integer")
+    if isinstance(value, float):
+        if not value.is_integer() or value <= 0:
+            raise LedgerError(f"{label}: must be a positive integer")
+        value = int(value)
+    if value <= 0:
+        raise LedgerError(f"{label}: must be a positive integer")
+    return value
 
 
 def _normalize_event(raw: Any, index: int) -> dict:
@@ -106,16 +125,19 @@ def _normalize_event(raw: Any, index: int) -> dict:
         raise LedgerError(f"event {event_id}: account must be a non-empty string")
     if not isinstance(window, str) or not window:
         raise LedgerError(f"event {event_id}: window must be a non-empty string")
-    inp = raw.get("input_tokens", 0)
-    out = raw.get("output_tokens", 0)
-    for name, value in (("input_tokens", inp), ("output_tokens", out)):
-        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-            raise LedgerError(f"event {event_id}: {name} must be a non-negative integer")
+    if "input_tokens" not in raw or "output_tokens" not in raw:
+        raise LedgerError(
+            f"event {event_id}: input_tokens and output_tokens are required "
+            "(an explicit 0 is allowed)"
+        )
+    inp = _count(raw["input_tokens"], f"event {event_id}: input_tokens")
+    out = _count(raw["output_tokens"], f"event {event_id}: output_tokens")
     limit = raw.get("limit")
-    if limit is not None and (
-        isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0
-    ):
-        raise LedgerError(f"event {event_id}: limit must be a positive integer when present")
+    if limit is not None:
+        limit = _positive_int(limit, f"event {event_id}: limit")
+    reset = raw.get("reset", False)
+    if not isinstance(reset, bool):
+        raise LedgerError(f"event {event_id}: reset must be a boolean when present")
     return {
         "event_id": event_id,
         "account": account,
@@ -123,6 +145,7 @@ def _normalize_event(raw: Any, index: int) -> dict:
         "input_tokens": inp,
         "output_tokens": out,
         "limit": limit,
+        "reset": reset,
         "ts": _parse_ts(raw.get("ts"), f"event {event_id}"),
     }
 
@@ -145,10 +168,14 @@ def _normalize_snapshot(raw: Any, index: int) -> dict:
         )
 
     token_limit = raw.get("limit")
-    if token_limit is not None and (
-        isinstance(token_limit, bool) or not isinstance(token_limit, int) or token_limit <= 0
-    ):
-        raise LedgerError(f"snapshots[{index}]: limit must be a positive integer when present")
+    if token_limit is not None:
+        token_limit = _positive_int(token_limit, f"snapshots[{index}]: limit")
+
+    reset = raw.get("reset", False)
+    if not isinstance(reset, bool):
+        raise LedgerError(
+            f"snapshots[{index}]: reset must be a boolean when present"
+        )
 
     forms = sum(1 for marker in ("percent", "used", "utilization") if marker in raw)
     if forms != 1:
@@ -200,8 +227,60 @@ def _normalize_snapshot(raw: Any, index: int) -> dict:
         "as_of": as_of,
         "percent": pct,
         "limit": token_limit,
-        "reset": bool(raw.get("reset", False)),
+        "reset": reset,
     }
+
+
+def _number(value: Any, label: str, *, minimum: float = 0) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise LedgerError(f"{label}: must be a number")
+    if value < minimum:
+        raise LedgerError(f"{label}: must be >= {minimum}")
+    return float(value)
+
+
+def _segments(events: Sequence[dict], key: tuple[str, str]) -> list[dict]:
+    """Split one account/window's events into reset-bounded segments."""
+    selected = sorted(
+        (e for e in events if (e["account"], e["window"]) == key),
+        key=lambda e: e["ts"],
+    )
+    segments: list[dict] = []
+    current: dict | None = None
+    for event in selected:
+        if event["reset"] and current is not None and current["events"]:
+            segments.append(current)
+            current = None
+        if current is None:
+            current = {"events": [], "limits": set()}
+        current["events"].append(event)
+        if event["limit"] is not None:
+            current["limits"].add(event["limit"])
+    if current is not None and current["events"]:
+        segments.append(current)
+    return segments
+
+
+def _usage_up_to(
+    events: Sequence[dict], key: tuple[str, str], cutoff: datetime
+) -> tuple[int, int | None]:
+    """Fold one account/window up to ``cutoff``, honouring reset boundaries."""
+    tokens = 0
+    limit: int | None = None
+    selected = sorted(
+        (e for e in events if (e["account"], e["window"]) == key and e["ts"] <= cutoff),
+        key=lambda e: e["ts"],
+    )
+    for event in selected:
+        if event["reset"]:
+            tokens = 0
+            if event["limit"] is not None:
+                limit = event["limit"]
+            continue
+        tokens += event["input_tokens"] + event["output_tokens"]
+        if event["limit"] is not None and limit is None:
+            limit = event["limit"]
+    return tokens, limit
 
 
 def reconcile(
@@ -211,11 +290,12 @@ def reconcile(
 ) -> Report:
     """Compare reported quota usage with local usage.
 
-    Events are deduplicated by ``event_id``: identical repeats are collapsed
-    with a warning, conflicting repeats are an error and are not summed.
-    Snapshots are compared per (account, window) against usage up to the
-    snapshot's ``as_of``. The latest snapshot per key is reconciled; earlier
-    snapshots are used only to detect regressions.
+    Events are deduplicated by ``event_id``: identical repeats collapse with a
+    warning, conflicting repeats are an error and are not summed. A ``reset``
+    event starts a new ledger segment for its account/window. Snapshots are
+    compared per (account, window) against usage up to the snapshot's ``as_of``.
+    The latest snapshot per key is reconciled; earlier snapshots are used only
+    to detect regressions.
     """
     if not isinstance(events, list):
         raise LedgerError("events must be a list")
@@ -224,9 +304,10 @@ def reconcile(
     if (
         isinstance(tolerance_pct, bool)
         or not isinstance(tolerance_pct, (int, float))
+        or not math.isfinite(tolerance_pct)
         or tolerance_pct < 0
     ):
-        raise LedgerError("tolerance_pct must be a non-negative number")
+        raise LedgerError("tolerance_pct must be a finite non-negative number")
 
     report = Report()
     report.totals = {"events_input": len(events), "snapshots_input": len(snapshots)}
@@ -261,46 +342,62 @@ def reconcile(
             continue
         unique[event_id] = event
 
-    local: dict[tuple[str, str], dict] = {}
-    limit_conflicts: set[tuple[str, str]] = set()
-    for event in unique.values():
-        key = (event["account"], event["window"])
-        bucket = local.setdefault(
-            key, {"tokens": 0, "limit": None, "last_ts": event["ts"]}
-        )
-        bucket["tokens"] += event["input_tokens"] + event["output_tokens"]
-        if event["limit"] is not None:
-            if bucket["limit"] is None:
-                bucket["limit"] = event["limit"]
-            elif bucket["limit"] != event["limit"] and key not in limit_conflicts:
-                limit_conflicts.add(key)
-                report.add(
-                    Issue(
-                        "limit_conflict",
-                        "error",
-                        event["account"],
-                        event["window"],
-                        f"ledger carries two different window limits "
-                        f"({bucket['limit']} and {event['limit']}); refusing to pick one",
-                        {"limits": [bucket["limit"], event["limit"]]},
-                    )
-                )
-        if event["ts"] > bucket["last_ts"]:
-            bucket["last_ts"] = event["ts"]
+    event_list = list(unique.values())
+    by_key: dict[tuple[str, str], list[dict]] = {}
+    for event in event_list:
+        by_key.setdefault((event["account"], event["window"]), []).append(event)
 
     snapshots = [_normalize_snapshot(raw, index) for index, raw in enumerate(snapshots)]
-    by_key: dict[tuple[str, str], list[dict]] = {}
+    snapshots_by_key: dict[tuple[str, str], list[dict]] = {}
     for snapshot in snapshots:
-        by_key.setdefault((snapshot["account"], snapshot["window"]), []).append(snapshot)
-    for items in by_key.values():
+        snapshots_by_key.setdefault((snapshot["account"], snapshot["window"]), []).append(snapshot)
+    for items in snapshots_by_key.values():
         items.sort(key=lambda item: item["as_of"])
 
-    for key in sorted(set(local) | set(by_key)):
+    for key in sorted(set(by_key) | set(snapshots_by_key)):
         account, window = key
-        bucket = local.get(key)
-        items = by_key.get(key, [])
+        events = by_key.get(key, [])
+        items = snapshots_by_key.get(key, [])
+        latest = items[-1] if items else None
 
-        if bucket is None:
+        # Risk is evaluated from whichever side is available, before any
+        # continue, so a 99% snapshot with no ledger limit still exits 3 and a
+        # 96% ledger with no snapshot still exits 3.
+        cutoff = latest["as_of"] if latest else (
+            max((e["ts"] for e in events), default=None)
+        )
+        tokens: int | None = None
+        limit: int | None = None
+        if events and cutoff is not None:
+            tokens, limit = _usage_up_to(event_list, key, cutoff)
+            if limit is None and latest is not None:
+                limit = latest["limit"]
+        local_pct = (
+            tokens / limit * 100.0
+            if tokens is not None and limit is not None and limit > 0
+            else None
+        )
+        candidates = [
+            value for value in (latest["percent"] if latest else None, local_pct) if value is not None
+        ]
+        if candidates and max(candidates) >= QUOTA_RISK_PCT:
+            report.add(
+                Issue(
+                    "quota_near_limit",
+                    "risk",
+                    account,
+                    window,
+                    f"usage at {max(candidates):.2f}% is at or above the "
+                    f"{QUOTA_RISK_PCT:.0f}% risk threshold",
+                    {
+                        "reported": latest["percent"] if latest else None,
+                        "local": local_pct,
+                        "peak": max(candidates),
+                    },
+                )
+            )
+
+        if not events:
             report.add(
                 Issue(
                     "ledger_missing",
@@ -320,20 +417,31 @@ def reconcile(
                     account,
                     window,
                     "ledger events exist but there is no snapshot to reconcile against",
-                    {"events": sum(
-                        1
-                        for event in unique.values()
-                        if (event["account"], event["window"]) == key
-                    )},
+                    {"events": len(events)},
                 )
             )
             continue
 
+        assert latest is not None  # items is non-empty; narrows for type checkers
+
+        for segment in _segments(event_list, key):
+            if len(segment["limits"]) > 1:
+                report.add(
+                    Issue(
+                        "limit_conflict",
+                        "error",
+                        account,
+                        window,
+                        "ledger carries two different window limits in one reset-free "
+                        f"segment ({', '.join(str(v) for v in sorted(segment['limits']))}); "
+                        "refusing to pick one",
+                        {"limits": sorted(segment["limits"])},
+                    )
+                )
+                break
+
         for previous, current in zip(items, items[1:]):
-            if (
-                not current["reset"]
-                and current["percent"] < previous["percent"] - REGRESSION_EPS_PCT
-            ):
+            if not current["reset"] and current["percent"] < previous["percent"]:
                 report.add(
                     Issue(
                         "usage_regression",
@@ -353,8 +461,7 @@ def reconcile(
                     )
                 )
 
-        latest = items[-1]
-        if bucket["last_ts"] > latest["as_of"]:
+        if events and max(e["ts"] for e in events) > latest["as_of"]:
             report.add(
                 Issue(
                     "stale_snapshot",
@@ -363,21 +470,13 @@ def reconcile(
                     window,
                     "the ledger has events after the latest snapshot; reconciliation may be outdated",
                     {
-                        "ledger_last": bucket["last_ts"].isoformat(),
+                        "ledger_last": max(e["ts"] for e in events).isoformat(),
                         "snapshot_as_of": latest["as_of"].isoformat(),
                     },
                 )
             )
 
-        cutoff = latest["as_of"]
-        tokens = 0
-        limit = bucket["limit"]
-        for event in unique.values():
-            if (event["account"], event["window"]) != key or event["ts"] > cutoff:
-                continue
-            tokens += event["input_tokens"] + event["output_tokens"]
-            if event["limit"] is not None and limit is None:
-                limit = event["limit"]
+        tokens, limit = _usage_up_to(event_list, key, latest["as_of"])
         if limit is None:
             limit = latest["limit"]
         if limit is None:
@@ -389,6 +488,19 @@ def reconcile(
                     window,
                     "no window limit in the ledger or the latest snapshot; "
                     "cannot compute local usage percent",
+                )
+            )
+            continue
+        if latest["limit"] is not None and limit != latest["limit"]:
+            report.add(
+                Issue(
+                    "limit_conflict",
+                    "error",
+                    account,
+                    window,
+                    f"ledger limit ({limit}) and snapshot limit ({latest['limit']}) "
+                    "differ; refusing to compute a delta against two limits",
+                    {"ledger_limit": limit, "snapshot_limit": latest["limit"]},
                 )
             )
             continue
@@ -416,20 +528,6 @@ def reconcile(
                 )
             )
 
-        peak = max(latest["percent"], local_pct)
-        if peak >= QUOTA_RISK_PCT:
-            report.add(
-                Issue(
-                    "quota_near_limit",
-                    "risk",
-                    account,
-                    window,
-                    f"usage at {peak:.2f}% is at or above the "
-                    f"{QUOTA_RISK_PCT:.0f}% risk threshold",
-                    {"reported": latest["percent"], "local": local_pct, "peak": peak},
-                )
-            )
-
     return report
 
 
@@ -440,6 +538,10 @@ def load_document(path: str, key: str) -> list:
     try:
         with open(path, encoding="utf-8") as handle:
             document = json.load(handle)
+    except OSError as exc:
+        raise LedgerError(f"{path}: cannot read file: {exc}") from exc
+    except UnicodeDecodeError as exc:
+        raise LedgerError(f"{path}: file is not valid UTF-8: {exc}") from exc
     except json.JSONDecodeError as exc:
         raise LedgerError(f"{path}: invalid JSON: {exc}") from exc
     if isinstance(document, dict):
