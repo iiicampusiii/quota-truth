@@ -1,0 +1,19 @@
+Blind review 1 - independent model
+Model: upstage/solar-mini4:free (provider: nous)
+Verdict: fail - 13 findings (5 major, 6 minor, 2 nit)
+
+1. major - ledger.py: quota_near_limit was unreachable when the limit or snapshot was missing - FIXED (risk is evaluated before the missing-data continues, from whichever side exists; two tests added).
+2. major - ledger.py: tolerance_pct accepted NaN/inf and disabled the comparison - FIXED (math.isfinite check; CLI test for --tolerance nan exits 2).
+3. major - ledger.py: missing input_tokens/output_tokens defaulted to 0 - FIXED (both keys required; omitted counts raise LedgerError; test).
+4. major - ledger.py: reset used bool() and accepted truthy strings - FIXED (boolean validation on events and snapshots; test reset="false").
+5. major - retry.py: Retry-After lookup was case-sensitive - FIXED (case-insensitive header lookup; tests for RETRY-AFTER / Retry-after / retry-after).
+6. minor - cli.py/ledger.py: unreadable or invalid-UTF-8 input escaped as a traceback with exit 1 - FIXED (load_document catches OSError/UnicodeDecodeError; CLI test exits 2).
+7. minor - README.md: claimed CLI exit-code tests that did not exist - FIXED (tests/test_cli.py added for 0/2/3, unreadable input, non-finite tolerance).
+8. minor - tests/test_ledger.py: reset-suppression test carried an unrelated delta error - FIXED (fixture now includes a reset event and a post-reset ledger and asserts exit 0).
+9. minor - ledger.py: undocumented 0.5 regression epsilon - FIXED (epsilon removed; 50.0 -> 49.9 is a regression).
+10. minor - ledger.py: ledger/snapshot limit mismatch silently used the ledger limit - FIXED (limit_conflict; isolated test).
+11. nit - retry.py: plan_retry returned None before validating attempt for non-retryable decisions - FIXED (attempt validated first; test).
+12. nit - ledger.py: naive timestamps were implicitly UTC - FIXED (documented; test with a naive event and an aware UTC snapshot).
+13. nit - ledger.py: event token counts rejected integral floats - FIXED (integral floats accepted; test).
+
+All 13 findings were fixed with code changes and regression tests. The suite is 49 tests (43 library + 6 CLI), OK, exit 0. This review is superseded by review 2, an independent model, which verified the fixes and reported no new defects.

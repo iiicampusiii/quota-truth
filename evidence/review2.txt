@@ -1,0 +1,8 @@
+Blind review 2 - independent model
+Model: gemma4-e4b-q4km (local llama-server 8091, Gemma 4 E4B Q4_K_M)
+Verdict: pass
+FINDINGS: NONE
+
+Scope: verified all 13 findings from review 1 and the 7 findings from an interim review (reset limit inheritance, NaN rejection, ledger-reset regression suppression, risk-plus-error exit precedence, isolated segment-conflict fixture, used > limit rejection, vendored red stub). No new defects.
+
+Evidence: suite 49 tests, OK, exit 0; red control 43 library tests, 32 failures, exit 1; scrub clean.
