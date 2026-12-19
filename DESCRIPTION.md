@@ -35,5 +35,5 @@ Exit codes: 0 clean, 2 discrepancy or unreadable input, 3 quota risk.
 python3 -m unittest discover -s tests -t .
 ```
 
-43 tests (37 library + 6 CLI); the suite fails 27 of the 37 library tests
-against a no-op implementation and passes all 43 on the real one.
+49 tests (43 library + 6 CLI); the suite fails 32 of the 43 library tests
+against a no-op implementation and passes all 49 on the real one.

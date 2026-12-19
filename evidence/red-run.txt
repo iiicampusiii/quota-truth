@@ -1,4 +1,4 @@
-F.F.F.FFFFFFF..FF.FFFFFF.F.F.FFF.FFFF
+F.F.F.F.FFFFFF.FF.FF.FFFFFFFF.FF.F.FFF.FFFF
 ======================================================================
 FAIL: test_any_drop_without_reset_is_regression (tests.test_ledger.LedgerTests.test_any_drop_without_reset_is_regression)
 ----------------------------------------------------------------------
@@ -37,7 +37,7 @@ First extra element 0:
 FAIL: test_ledger_and_snapshot_limit_conflict_is_error (tests.test_ledger.LedgerTests.test_ledger_and_snapshot_limit_conflict_is_error)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 250, in test_ledger_and_snapshot_limit_conflict_is_error
+  File "/workspace/quota-truth/tests/test_ledger.py", line 325, in test_ledger_and_snapshot_limit_conflict_is_error
     self.assertEqual(report.exit_code(), 2)
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 0 != 2
@@ -64,7 +64,7 @@ AssertionError: 0 != 2
 FAIL: test_malformed_snapshot_raises (tests.test_ledger.LedgerTests.test_malformed_snapshot_raises)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 276, in test_malformed_snapshot_raises
+  File "/workspace/quota-truth/tests/test_ledger.py", line 351, in test_malformed_snapshot_raises
     with self.assertRaises(LedgerError):
          ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
 AssertionError: LedgerError not raised
@@ -73,7 +73,7 @@ AssertionError: LedgerError not raised
 FAIL: test_missing_ledger_warns (tests.test_ledger.LedgerTests.test_missing_ledger_warns)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 289, in test_missing_ledger_warns
+  File "/workspace/quota-truth/tests/test_ledger.py", line 364, in test_missing_ledger_warns
     self.assertIn("ledger_missing", [i.code for i in report.issues])
     ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 'ledger_missing' not found in []
@@ -82,7 +82,7 @@ AssertionError: 'ledger_missing' not found in []
 FAIL: test_missing_limit_warns_but_does_not_fail (tests.test_ledger.LedgerTests.test_missing_limit_warns_but_does_not_fail)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 257, in test_missing_limit_warns_but_does_not_fail
+  File "/workspace/quota-truth/tests/test_ledger.py", line 332, in test_missing_limit_warns_but_does_not_fail
     self.assertIn("limit_missing", [i.code for i in report.issues])
     ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 'limit_missing' not found in []
@@ -92,6 +92,24 @@ FAIL: test_missing_token_keys_are_required (tests.test_ledger.LedgerTests.test_m
 ----------------------------------------------------------------------
 Traceback (most recent call last):
   File "/workspace/quota-truth/tests/test_ledger.py", line 101, in test_missing_token_keys_are_required
+    with self.assertRaises(LedgerError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+AssertionError: LedgerError not raised
+
+======================================================================
+FAIL: test_nan_percent_is_rejected (tests.test_ledger.LedgerTests.test_nan_percent_is_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/quota-truth/tests/test_ledger.py", line 254, in test_nan_percent_is_rejected
+    with self.assertRaises(LedgerError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+AssertionError: LedgerError not raised
+
+======================================================================
+FAIL: test_nan_used_is_rejected (tests.test_ledger.LedgerTests.test_nan_used_is_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/quota-truth/tests/test_ledger.py", line 261, in test_nan_used_is_rejected
     with self.assertRaises(LedgerError):
          ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
 AssertionError: LedgerError not raised
@@ -115,10 +133,28 @@ Traceback (most recent call last):
 AssertionError: LedgerError not raised
 
 ======================================================================
+FAIL: test_reset_without_limit_uses_new_limit (tests.test_ledger.LedgerTests.test_reset_without_limit_uses_new_limit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/quota-truth/tests/test_ledger.py", line 295, in test_reset_without_limit_uses_new_limit
+    self.assertEqual(report.exit_code(), 2)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 2
+
+======================================================================
+FAIL: test_risk_plus_error_exits_two (tests.test_ledger.LedgerTests.test_risk_plus_error_exits_two)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/quota-truth/tests/test_ledger.py", line 280, in test_risk_plus_error_exits_two
+    self.assertEqual(report.exit_code(), 2)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 2
+
+======================================================================
 FAIL: test_risk_with_ledger_but_no_snapshot_exits_three (tests.test_ledger.LedgerTests.test_risk_with_ledger_but_no_snapshot_exits_three)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 272, in test_risk_with_ledger_but_no_snapshot_exits_three
+  File "/workspace/quota-truth/tests/test_ledger.py", line 347, in test_risk_with_ledger_but_no_snapshot_exits_three
     self.assertEqual(report.exit_code(), 3)
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 0 != 3
@@ -127,7 +163,7 @@ AssertionError: 0 != 3
 FAIL: test_risk_with_snapshot_but_no_limit_exits_three (tests.test_ledger.LedgerTests.test_risk_with_snapshot_but_no_limit_exits_three)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/workspace/quota-truth/tests/test_ledger.py", line 264, in test_risk_with_snapshot_but_no_limit_exits_three
+  File "/workspace/quota-truth/tests/test_ledger.py", line 339, in test_risk_with_snapshot_but_no_limit_exits_three
     self.assertEqual(report.exit_code(), 3)
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 0 != 3
@@ -167,6 +203,15 @@ Traceback (most recent call last):
     self.assertIn("usage_regression", [i.code for i in report.errors])
     ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 'usage_regression' not found in []
+
+======================================================================
+FAIL: test_used_cannot_exceed_limit (tests.test_ledger.LedgerTests.test_used_cannot_exceed_limit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/quota-truth/tests/test_ledger.py", line 238, in test_used_cannot_exceed_limit
+    with self.assertRaises(LedgerError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+AssertionError: LedgerError not raised
 
 ======================================================================
 FAIL: test_utilization_requires_explicit_unit (tests.test_ledger.LedgerTests.test_utilization_requires_explicit_unit)
@@ -250,7 +295,7 @@ Traceback (most recent call last):
 AssertionError: 0.0 is not None
 
 ----------------------------------------------------------------------
-Ran 37 tests in 0.008s
+Ran 43 tests in 0.009s
 
-FAILED (failures=27)
+FAILED (failures=32)
 RED_EXIT:1

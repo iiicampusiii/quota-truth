@@ -203,6 +203,10 @@ def _normalize_snapshot(raw: Any, index: int) -> dict:
             raise LedgerError(
                 f"snapshots[{index}]: 'used' requires a positive integer 'limit'"
             )
+        if used > token_limit:
+            raise LedgerError(
+                f"snapshots[{index}]: 'used' cannot exceed 'limit'"
+            )
         pct = used / token_limit * 100.0
     else:  # utilization
         util = _number(
@@ -234,6 +238,8 @@ def _normalize_snapshot(raw: Any, index: int) -> dict:
 def _number(value: Any, label: str, *, minimum: float = 0) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise LedgerError(f"{label}: must be a number")
+    if not math.isfinite(value):
+        raise LedgerError(f"{label}: must be finite")
     if value < minimum:
         raise LedgerError(f"{label}: must be >= {minimum}")
     return float(value)
@@ -274,8 +280,10 @@ def _usage_up_to(
     for event in selected:
         if event["reset"]:
             tokens = 0
-            if event["limit"] is not None:
-                limit = event["limit"]
+            # A reset starts a new segment and may carry a new limit. Do not
+            # inherit the previous segment's limit; a missing limit stays
+            # unknown until the new segment supplies one.
+            limit = event["limit"]
             continue
         tokens += event["input_tokens"] + event["output_tokens"]
         if event["limit"] is not None and limit is None:
@@ -441,7 +449,15 @@ def reconcile(
                 break
 
         for previous, current in zip(items, items[1:]):
-            if not current["reset"] and current["percent"] < previous["percent"]:
+            ledger_reset_between = any(
+                event["reset"] and previous["as_of"] < event["ts"] < current["as_of"]
+                for event in events
+            )
+            if (
+                not current["reset"]
+                and not ledger_reset_between
+                and current["percent"] < previous["percent"]
+            ):
                 report.add(
                     Issue(
                         "usage_regression",

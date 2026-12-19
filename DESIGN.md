@@ -25,8 +25,11 @@ not reconcile with reality, and an action that makes it worse.
     allowed) and must be integer-valued; `100` and `100.0` are both accepted.
     An omitted count is an error, not zero.
   - An optional boolean `reset` on an event starts a new ledger segment for its
-    account/window. Limits within a reset-free segment must match; a ledger
-    limit that differs from the snapshot limit is an error.
+    account/window. The reset may carry a new limit; the previous segment's
+    limit is never inherited. If the reset omits the limit, the new segment's
+    limit is used when present, and the limit stays unknown otherwise. Limits
+    within a reset-free segment must match; a ledger limit that differs from
+    the snapshot limit is an error.
   - The tool requires exactly one usage form per snapshot: `percent`,
     `used` + `limit`, or `utilization` + a mandatory `unit`
     (`"percent"` or `"fraction"`). A missing unit raises `LedgerError`; the
@@ -34,8 +37,11 @@ not reconcile with reality, and an action that makes it worse.
   - A snapshot's `reset` is a boolean, not a coerced truthy value.
   - A delta beyond tolerance is an error with the sign
     (`reported_exceeds_local` / `local_exceeds_reported`) and the numbers.
-  - Any reported decrease without a `reset` is a `usage_regression` error; there
-    is no epsilon to hide a small drop.
+  - Any reported decrease without a `reset` on the snapshot or anywhere in the
+    ledger between the two snapshots is a `usage_regression` error; there is no
+    epsilon to hide a small drop.
+  - A snapshot's `used` cannot exceed its `limit`, and all snapshot numbers must
+    be finite; NaN and infinity are rejected.
   - Events after the latest snapshot are a `stale_snapshot` warning, not a
     failure: the caller may simply need to refresh.
   - No window limit in either input is a `limit_missing` warning: the tool
@@ -63,7 +69,8 @@ window limit in tokens), optional boolean `reset`.
 
 Snapshots (list or `{"snapshots": [...]}`): `account`, `window`, `as_of`,
 exactly one usage form, optional integer-valued `limit` (token limit for the
-`percent` form) or `used` + `limit` (token counts), optional boolean `reset`.
+`percent` form) or `used` + `limit` (token counts, `used` <= `limit`), optional
+boolean `reset`. All numbers must be finite.
 
 ## Why the fix is honest
 

@@ -27,8 +27,8 @@ repositories, with dates, comment counts and exact quotes).
 | Duplicate events | Identical repeats collapse with a warning; conflicting repeats are an error and are not summed twice |
 | Units | `utilization` requires an explicit `unit` (`percent` or `fraction`); a missing unit raises an error instead of guessing |
 | Delta | Beyond tolerance: error with the sign, both numbers and the tolerance |
-| Regression | Any reported drop without `reset` is an error; `reset` suppresses it |
-| Ledger reset | A `reset` event starts a new ledger segment; limits must match within a reset-free segment; a ledger/snapshot limit mismatch is an error |
+| Regression | Any reported drop without a reset (on the snapshot or anywhere in the ledger between the two snapshots) is an error; a reset suppresses it |
+| Ledger reset | A `reset` event starts a new ledger segment; it may carry a new limit, and the previous segment's limit is never inherited. Limits must match within a reset-free segment; a ledger/snapshot limit mismatch is an error |
 | Stale ledger | Events after the latest snapshot are a warning, not a failure |
 | Missing limit | A warning; the tool never invents a window limit |
 | Quota risk | Evaluated from whichever side exists (99% snapshot with no limit, or 96% ledger with no snapshot) and exits 3 |
@@ -54,11 +54,12 @@ a reset event starts a new ledger segment for its account/window.
 `account`, `window`, `as_of` and exactly one usage form:
 
 - `percent`: 0-100.
-- `used` + `limit`: token counts.
+- `used` + `limit`: token counts, with `used` not greater than `limit`.
 - `utilization` + `unit`: `unit` must be `"percent"` (0-100) or `"fraction"`
   (0-1). The unit is mandatory; the tool refuses to guess.
 
-`reset` on a snapshot is an optional boolean and marks a new billing period.
+All numbers must be finite; NaN and infinity are rejected. `reset` on a snapshot
+is an optional boolean and marks a new billing period.
 
 Exit codes: `0` clean (warnings allowed), `2` discrepancy or unreadable input,
 `3` quota risk.
@@ -77,12 +78,13 @@ quota-truth: exit 2
 python3 -m unittest discover -s tests -t .
 ```
 
-43 tests (37 library + 6 CLI). The suite fails 27 of the 37 library tests
-against a no-op implementation (exit 1) and passes all 43 against the real one
+49 tests (43 library + 6 CLI). The suite fails 32 of the 43 library tests
+against a no-op implementation (exit 1) and passes all 49 against the real one
 (exit 0). See [evidence/red-run.txt](evidence/red-run.txt),
-[evidence/green-run.txt](evidence/green-run.txt) and
-[evidence/tests.txt](evidence/tests.txt). CLI exit codes 0/2/3, unreadable
-input and non-finite tolerance are covered by the CLI tests.
+[evidence/green-run.txt](evidence/green-run.txt),
+[evidence/red_stub.py](evidence/red_stub.py) and
+[evidence/tests.txt](evidence/tests.txt). CLI exit codes 0/2/3, risk-plus-error,
+unreadable input and non-finite tolerance are covered by the CLI tests.
 
 ## How it decides
 
@@ -93,8 +95,9 @@ input and non-finite tolerance are covered by the CLI tests.
   repeat is an error and is excluded from the total, so one id cannot be spent
   twice.
 - **No inferred edges.** Missing token counts, missing units, non-finite
-  tolerances, non-boolean resets and mismatched ledger/snapshot limits are
-  errors, not defaults. Naive timestamps are UTC, stated rather than implicit.
+  tolerances or numbers, non-boolean resets, `used` above `limit`, and
+  mismatched ledger/snapshot limits are errors, not defaults. Naive timestamps
+  are UTC, stated rather than implicit.
 - **Measurement, not trust.** Both sides are compared with an explicit tolerance
   (default 2 percentage points). The tool reports the delta and does not claim
   to know which side is wrong.

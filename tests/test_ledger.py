@@ -230,9 +230,84 @@ class LedgerTests(unittest.TestCase):
             event("e1", "2026-12-01T10:00:00Z", limit=1000),
             event("e2", "2026-12-01T10:01:00Z", limit=2000),
         ]
-        report = reconcile(events, [snapshot(7.5, "2026-12-01T11:00:00Z")])
+        report = reconcile(events, [snapshot(30.0, "2026-12-01T11:00:00Z")])
         self.assertEqual(report.exit_code(), 2)
-        self.assertIn("limit_conflict", [i.code for i in report.errors])
+        self.assertEqual([i.code for i in report.errors], ["limit_conflict"])
+
+    def test_used_cannot_exceed_limit(self):
+        with self.assertRaises(LedgerError):
+            reconcile(
+                [event("e1", "2026-12-01T10:00:00Z")],
+                [
+                    {
+                        "account": "acct",
+                        "window": "5h",
+                        "as_of": "2026-12-01T11:00:00Z",
+                        "used": 1500,
+                        "limit": 1000,
+                    }
+                ],
+            )
+
+    def test_nan_percent_is_rejected(self):
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            with self.assertRaises(LedgerError):
+                reconcile(
+                    [event("e1", "2026-12-01T10:00:00Z")],
+                    [snapshot(bad, "2026-12-01T11:00:00Z")],
+                )
+
+    def test_nan_used_is_rejected(self):
+        with self.assertRaises(LedgerError):
+            reconcile(
+                [event("e1", "2026-12-01T10:00:00Z")],
+                [
+                    {
+                        "account": "acct",
+                        "window": "5h",
+                        "as_of": "2026-12-01T11:00:00Z",
+                        "used": float("nan"),
+                        "limit": 1000,
+                    }
+                ],
+            )
+
+    def test_risk_plus_error_exits_two(self):
+        report = reconcile(
+            [event("e1", "2026-12-01T10:00:00Z", inp=150, out=0, limit=1000)],
+            [snapshot(99.0, "2026-12-01T11:00:00Z")],
+        )
+        self.assertEqual(report.exit_code(), 2)
+        self.assertIn("quota_near_limit", [i.code for i in report.risks])
+        self.assertIn("reported_exceeds_local", [i.code for i in report.errors])
+
+    def test_reset_without_limit_uses_new_limit(self):
+        events = [
+            event("e1", "2026-12-01T10:00:00Z", inp=500, out=0, limit=1000),
+            event("e2", "2026-12-01T11:00:00Z", inp=0, out=0, limit=None, reset=True),
+            event("e3", "2026-12-01T12:00:00Z", inp=475, out=0, limit=500),
+        ]
+        snapshots = [
+            snapshot(50.0, "2026-12-01T10:30:00Z"),
+            snapshot(47.5, "2026-12-01T12:30:00Z", reset=True),
+        ]
+        report = reconcile(events, snapshots)
+        self.assertEqual(report.exit_code(), 2)
+        self.assertIn("local_exceeds_reported", [i.code for i in report.errors])
+
+    def test_ledger_reset_suppresses_regression_without_snapshot_reset(self):
+        events = [
+            event("e1", "2026-12-01T10:00:00Z", inp=500, out=0, limit=1000),
+            event("e2", "2026-12-01T11:00:00Z", inp=0, out=0, limit=1000, reset=True),
+            event("e3", "2026-12-01T12:00:00Z", inp=25, out=0, limit=1000),
+        ]
+        snapshots = [
+            snapshot(50.0, "2026-12-01T10:30:00Z"),
+            snapshot(2.5, "2026-12-01T12:30:00Z"),
+        ]
+        report = reconcile(events, snapshots)
+        self.assertNotIn("usage_regression", [i.code for i in report.errors])
+        self.assertEqual(report.exit_code(), 0)
 
     def test_ledger_and_snapshot_limit_conflict_is_error(self):
         report = reconcile(
