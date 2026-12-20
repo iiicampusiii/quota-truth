@@ -1,0 +1,43 @@
+Project review 2 - read-only audit by an independent model
+Model: meituan/longcat-2.5:free (provider: nous)
+Date: 2026-12-20
+Scope: README claims vs behavior, runnability of the quickstart with shipped
+files, test-count claims, evidence consistency, and any gap or patchwork.
+
+Verified findings and what was done:
+
+1. test_examples.py asserted only the exit code and three numbers, not the
+   documented line (account, window, header). The README claim that it pins
+   the output was overstated.
+   FIX: the test now asserts "1 issue(s)", "acct/5h",
+   "reported 50.00% vs local 15.00%" and "delta +35.00 points".
+
+2. README contradicted itself: 51 tests (45 library + 6 CLI) in one place and
+   "32 of the 43 library tests" in the next. The 43 is the vendored stub's
+   ledger/retry subset, not the full library total.
+   FIX: wording now separates the stub (43 tests, 32 failures, exit 1) from
+   the full suite (53 tests, 47 library + 6 CLI, all passing).
+
+3. Stale test counts in DESCRIPTION.md (49), ROADMAP.md (27),
+   evidence/tests.txt (49), evidence/green-run.txt (49) and review2.txt (49).
+   FIX: DESCRIPTION, ROADMAP and tests.txt updated to 53; green-run.txt
+   regenerated from a real run; review2.txt carries an addendum instead of a
+   silent edit.
+
+4. README credited "risk-plus-error" to the CLI tests. It is a library test
+   (tests/test_ledger.py::test_risk_plus_error_exits_two); no CLI test covers it.
+   FIX: attribution corrected.
+
+5. README documented --json but no test exercised it.
+   FIX: two tests added -- JSON on the bad pair (exit 2, ok false) and JSON on
+   a clean pair (exit 0, ok true).
+
+6. evidence/live.txt carried a stale README size (6108 bytes; actual 6449).
+   FIX: live.txt will be regenerated after the final push with the measured
+   size and a fresh HTTP 200 readback.
+
+Not a defect: red-run.txt shows /workspace paths from the original run; its
+43/32/exit-1 result still matches the vendored stub exactly.
+
+Result after fixes: 53 tests pass, exit 0; all 7 gates re-verified; the two
+new JSON tests and the stricter example test pass.

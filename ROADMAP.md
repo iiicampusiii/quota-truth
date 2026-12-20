@@ -11,7 +11,7 @@
 - Quota risk at 95% with exit 3.
 - 429 classification with quota-exhausted precedence over `Retry-After`.
 - Retry planning that never shortens a server-supplied delay.
-- 27 tests, red/green ledger, CLI exit codes.
+- 53 tests, red/green ledger, CLI exit codes.
 
 ## Next
 

@@ -6,3 +6,6 @@ FINDINGS: NONE
 Scope: verified all 13 findings from review 1 and the 7 findings from an interim review (reset limit inheritance, NaN rejection, ledger-reset regression suppression, risk-plus-error exit precedence, isolated segment-conflict fixture, used > limit rejection, vendored red stub). No new defects.
 
 Evidence: suite 49 tests, OK, exit 0; red control 43 library tests, 32 failures, exit 1; scrub clean.
+Addendum (2026-12-20): after a second project review the suite grew from 49 to
+53 when examples/ and the pinned example tests were added. This addendum
+updates the count only; the review verdict and its findings stand.

@@ -28,3 +28,12 @@ CLI checks (unpiped):
 Summary: 49 tests (43 library + 6 CLI). A no-op implementation fails 32 of the
 43 library tests and exits 1. The real implementation passes all 49 and exits
 0. The suite is not passable by a detector that reports nothing.
+Run C - after shipping examples/ and pinning the documented output
+  Command: python3 -m unittest discover -s tests -t .
+  Result : Ran 53 tests ... OK
+  Exit   : GREEN_EXIT=0
+
+Current summary: 53 tests (47 library + 6 CLI). The vendored stub still runs
+the 43 ledger/retry tests and still fails 32 of them, exit 1. The real
+implementation passes all 53 and exits 0. The suite is not passable by a
+detector that reports nothing.

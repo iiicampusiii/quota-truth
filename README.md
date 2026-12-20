@@ -82,15 +82,17 @@ quota-truth: exit 2
 python3 -m unittest discover -s tests -t .
 ```
 
-51 tests (45 library + 6 CLI). The suite fails 32 of the 43 library tests
-against a no-op implementation (exit 1) and passes all 51 against the real one
-(exit 0). See [evidence/red-run.txt](evidence/red-run.txt),
+53 tests (47 library + 6 CLI). Against the vendored no-op stub, which runs the
+43 ledger/retry tests, 32 fail and the stub exits 1; the full suite passes
+53 of 53 against the real implementation (exit 0). See
+[evidence/red-run.txt](evidence/red-run.txt),
 [evidence/green-run.txt](evidence/green-run.txt),
 [evidence/red_stub.py](evidence/red_stub.py) and
 [evidence/tests.txt](evidence/tests.txt). `tests/test_examples.py` pins the
-shipped `examples/` fixtures to the documented exit code and output. CLI exit
-codes 0/2/3, risk-plus-error, unreadable input and non-finite tolerance are
-covered by the CLI tests.
+shipped `examples/` fixtures to the exact documented line (account, window,
+both numbers, delta) and covers `--json` in both directions. CLI exit codes
+0/2/3, unreadable input and non-finite tolerance are covered by the CLI tests;
+risk-plus-error precedence is covered by a library test.
 
 ## How it decides
 
