@@ -40,9 +40,13 @@ repositories, with dates, comment counts and exact quotes).
 Python 3.9+ and the standard library. No dependencies, no network, no API keys.
 
 ```bash
-python3 -m quota_truth.cli --events events.json --snapshots snapshots.json
-python3 -m quota_truth.cli --events events.json --snapshots snapshots.json --json
+python3 -m quota_truth.cli --events examples/events.json --snapshots examples/snapshots.json
+python3 -m quota_truth.cli --events examples/events.json --snapshots examples/snapshots.json --json
 ```
+
+`examples/` ships a working pair. The first command must exit `2` with
+`reported_exceeds_local` — that is the documented example, not a failure of the
+tool. A clean pair exits `0`.
 
 `events.json` is a list or `{"events": [...]}`. Each event needs `event_id`,
 `account`, `window`, `ts`, and both `input_tokens` and `output_tokens`
@@ -67,7 +71,7 @@ Exit codes: `0` clean (warnings allowed), `2` discrepancy or unreadable input,
 Example:
 
 ```console
-$ python3 -m quota_truth.cli --events events.json --snapshots snapshots.json
+$ python3 -m quota_truth.cli --events examples/events.json --snapshots examples/snapshots.json
 ERROR reported_exceeds_local      acct/5h: reported 50.00% vs local 15.00% (delta +35.00 points, tolerance 2.00)
 quota-truth: exit 2
 ```
@@ -78,13 +82,15 @@ quota-truth: exit 2
 python3 -m unittest discover -s tests -t .
 ```
 
-49 tests (43 library + 6 CLI). The suite fails 32 of the 43 library tests
-against a no-op implementation (exit 1) and passes all 49 against the real one
+51 tests (45 library + 6 CLI). The suite fails 32 of the 43 library tests
+against a no-op implementation (exit 1) and passes all 51 against the real one
 (exit 0). See [evidence/red-run.txt](evidence/red-run.txt),
 [evidence/green-run.txt](evidence/green-run.txt),
 [evidence/red_stub.py](evidence/red_stub.py) and
-[evidence/tests.txt](evidence/tests.txt). CLI exit codes 0/2/3, risk-plus-error,
-unreadable input and non-finite tolerance are covered by the CLI tests.
+[evidence/tests.txt](evidence/tests.txt). `tests/test_examples.py` pins the
+shipped `examples/` fixtures to the documented exit code and output. CLI exit
+codes 0/2/3, risk-plus-error, unreadable input and non-finite tolerance are
+covered by the CLI tests.
 
 ## How it decides
 
