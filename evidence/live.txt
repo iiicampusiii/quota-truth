@@ -1,6 +1,7 @@
 Live verification for iiicampusiii/quota-truth (2026-12-20)
 API readback: full_name iiicampusiii/quota-truth, visibility public, default_branch main, topics: 10
 description: Reconcile local usage against provider quota snapshots and classify HTTP 429s so an exhausted quota is never retried. Stdlib-only Python CLI.
-README size: 6599 bytes local / 6449 bytes on the remote (match: NO)
+README size: 6599 bytes - confirmed by the API readback and by raw.githubusercontent.com at commit 7284e5894f8b063aeb5f65b7fdda41bc3f5defca
 Repository page: HTTP 200
 Raw cover.png: HTTP 200
+Note: the branch URL .../main/README.md served a stale cached copy (6449 bytes) at measurement time; the API and the commit-SHA URL both serve 6599.
